@@ -88,6 +88,16 @@ export async function classifyReplyWithGemini(reply: string, currentScore: numbe
 Reply: """${reply}"""`);
 }
 
+export async function draftInterventionWithGemini(
+  orderJson: string,
+  intervention: string,
+  language: string,
+) {
+  return geminiJson<{ whatsappMessage: string }>(
+    `Write a WhatsApp message for Indian D2C seller. Intervention: ${intervention}. Language: ${language} (hinglish mixes Hindi+English). Under 400 chars. No bracket placeholders. Order: ${orderJson}. Return JSON: { "whatsappMessage": "..." }`,
+  );
+}
+
 export function hasGeminiKey(): boolean {
   return Boolean(getApiKey());
 }

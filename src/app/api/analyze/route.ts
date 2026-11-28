@@ -6,6 +6,7 @@ import {
 } from "@/lib/heuristics";
 import { enrichRiskWithGemini, extractWithGemini } from "@/lib/gemini";
 import { sanitizeWhatsAppDraft } from "@/lib/message";
+import { getPincodeInsight } from "@/lib/pincode-data";
 import { estimateRtoExposure } from "@/lib/risk-signals";
 import type { AnalyzeResult } from "@/lib/types";
 
@@ -75,6 +76,7 @@ export async function POST(req: Request) {
       signals: heuristic.signals,
       initialRiskScore,
       rtoAtRiskInr: estimateRtoExposure(order.amountInr, riskScore),
+      pincodeInsight: getPincodeInsight(order.pincode),
     };
 
     return NextResponse.json(result);

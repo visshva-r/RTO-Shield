@@ -5,11 +5,18 @@ import { DEMO_ORDER } from "@/lib/heuristics";
 import { guidanceAfterRecovery } from "@/lib/message";
 import { estimateRtoExposure } from "@/lib/risk-signals";
 import { SAMPLE_ORDERS, type SampleTier } from "@/lib/samples";
-import type { AnalyzeResult, ReplyResult, StoredOrder } from "@/lib/types";
+import type {
+  AnalyzeResult,
+  InterventionType,
+  MessageLanguage,
+  ReplyResult,
+  StoredOrder,
+} from "@/lib/types";
+import { KartAiStrip } from "./kartai-strip";
+import { RecoveryTimeline } from "./recovery-timeline";
 import { RiskSignalPanel } from "./risk-signal-panel";
 
 const STORAGE_KEY = "rto-shield-orders";
-
 const REPLY_DEMO =
   "Haan confirm, flat no 304 hai, near Shiv Mandir. UPI kar deti hoon";
 
@@ -17,6 +24,12 @@ function riskColor(level: string) {
   if (level === "high") return "text-rose-400 bg-rose-500/15 border-rose-500/30";
   if (level === "medium") return "text-amber-300 bg-amber-500/15 border-amber-500/30";
   return "text-emerald-300 bg-emerald-500/15 border-emerald-500/30";
+}
+
+function defaultIntervention(level: string): InterventionType {
+  if (level === "high") return "prepaid_nudge";
+  if (level === "medium") return "confirm_address";
+  return "ship_ok";
 }
 
 function AnalyzeSkeleton() {
@@ -33,10 +46,14 @@ function AnalyzeSkeleton() {
 export function RtoDashboard() {
   const [rawText, setRawText] = useState(DEMO_ORDER);
   const [loading, setLoading] = useState(false);
+  const [regenLoading, setRegenLoading] = useState(false);
   const [result, setResult] = useState<AnalyzeResult | null>(null);
   const [baselineExposure, setBaselineExposure] = useState(0);
+  const [intervention, setIntervention] = useState<InterventionType>("prepaid_nudge");
+  const [language, setLanguage] = useState<MessageLanguage>("hinglish");
   const [replyText, setReplyText] = useState("");
   const [replyResult, setReplyResult] = useState<ReplyResult | null>(null);
+  const [messageSent, setMessageSent] = useState(false);
   const [orders, setOrders] = useState<StoredOrder[]>([]);
   const [activeOrderId, setActiveOrderId] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -73,11 +90,76 @@ export function RtoDashboard() {
     }, 0);
   }, [orders]);
 
+  const recovered =
+    replyResult?.newStatus === "prepaid" ||
+    replyResult?.newStatus === "confirmed" ||
+    (replyResult?.newRiskScore ?? 100) < 30;
+
+  async function regenIntervention(order: AnalyzeResult["order"], type: InterventionType, lang: MessageLanguage) {
+    setRegenLoading(true);
+    try {
+      const res = await fetch("/api/intervention", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ order, intervention: type, language: lang }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Regenerate failed");
+      setResult((r) =>
+        r
+          ? {
+              ...r,
+              whatsappMessage: data.whatsappMessage,
+              usedAi: r.usedAi || data.usedAi,
+            }
+          : r,
+      );
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Regenerate failed");
+    } finally {
+      setRegenLoading(false);
+    }
+  }
+
+  function applyIntervention(type: InterventionType) {
+    setIntervention(type);
+    if (result) void regenIntervention(result.order, type, language);
+  }
+
+  function applyLanguage(lang: MessageLanguage) {
+    setLanguage(lang);
+    if (result) void regenIntervention(result.order, intervention, lang);
+  }
+
   function loadSample(tier: SampleTier) {
     setRawText(SAMPLE_ORDERS[tier].text);
     setResult(null);
     setReplyResult(null);
     setReplyText("");
+    setMessageSent(false);
+  }
+
+  function loadOrderFromQueue(o: StoredOrder) {
+    setRawText(o.order.rawText);
+    setResult({
+      order: o.order,
+      riskScore: o.riskScore,
+      riskLevel: o.riskLevel,
+      reasons: o.reasons,
+      recommendation: o.recommendation,
+      whatsappMessage: o.whatsappMessage,
+      usedAi: o.usedAi,
+      signals: o.signals,
+      initialRiskScore: o.initialRiskScore,
+      rtoAtRiskInr: o.rtoAtRiskInr,
+      pincodeInsight: o.pincodeInsight ?? null,
+    });
+    setBaselineExposure(o.rtoAtRiskInr);
+    setActiveOrderId(o.id);
+    setIntervention(defaultIntervention(o.riskLevel));
+    setReplyText("");
+    setReplyResult(null);
+    setMessageSent(false);
   }
 
   async function analyze() {
@@ -85,6 +167,7 @@ export function RtoDashboard() {
     setError(null);
     setReplyResult(null);
     setReplyText("");
+    setMessageSent(false);
     try {
       const res = await fetch("/api/analyze", {
         method: "POST",
@@ -94,6 +177,8 @@ export function RtoDashboard() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Analyze failed");
       const analyzed = data as AnalyzeResult;
+      const nextIntervention = defaultIntervention(analyzed.riskLevel);
+      setIntervention(nextIntervention);
       setResult(analyzed);
       setBaselineExposure(analyzed.rtoAtRiskInr);
 
@@ -105,6 +190,7 @@ export function RtoDashboard() {
       };
       setOrders((prev) => [stored, ...prev].slice(0, 20));
       setActiveOrderId(stored.id);
+      void regenIntervention(analyzed.order, nextIntervention, language);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Something went wrong");
     } finally {
@@ -163,6 +249,10 @@ export function RtoDashboard() {
     }
   }
 
+  function markMessageSent() {
+    setMessageSent(true);
+  }
+
   function waLink() {
     if (!result?.order.phone) return null;
     const phone = result.order.phone.replace(/\D/g, "").slice(-10);
@@ -192,12 +282,21 @@ export function RtoDashboard() {
               Queue saved · ₹{queueSavedInr.toLocaleString("en-IN")}
             </span>
             <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs text-emerald-200">
-              Gemini 3.8 + rule signals
+              Gemini 3.8 + rule signals + pincode network
             </span>
           </div>
         </header>
 
-        <div className="grid gap-6 lg:grid-cols-2">
+        {result && (
+          <RecoveryTimeline
+            analyzed={Boolean(result)}
+            messageSent={messageSent}
+            replyRead={Boolean(replyResult)}
+            recovered={recovered}
+          />
+        )}
+
+        <div className="mt-6 grid gap-6 lg:grid-cols-2">
           <section className="rounded-2xl border border-violet-500/20 bg-white/5 p-5 shadow-lg shadow-black/20 backdrop-blur-sm">
             <h2 className="text-lg font-semibold text-white">1. Order from chat</h2>
             <p className="mt-1 text-xs text-zinc-500">Load a sample or paste a messy DM</p>
@@ -269,6 +368,13 @@ export function RtoDashboard() {
                     </span>
                   )}
                 </div>
+                {result.pincodeInsight && (
+                  <p className="rounded-lg border border-amber-500/20 bg-amber-950/20 px-3 py-2 text-xs text-amber-100">
+                    Pincode {result.pincodeInsight.pincode || "—"} ·{" "}
+                    <b>{result.pincodeInsight.rtoPercent}%</b> network RTO ·{" "}
+                    {result.pincodeInsight.area}
+                  </p>
+                )}
                 <RiskSignalPanel signals={result.signals} usedAi={result.usedAi} />
                 <ul className="list-disc space-y-1 pl-5 text-sm text-zinc-300">
                   {result.reasons.map((r) => (
@@ -276,8 +382,51 @@ export function RtoDashboard() {
                   ))}
                 </ul>
                 <p className="text-sm text-zinc-400">{result.recommendation}</p>
+
+                <div>
+                  <p className="text-xs font-medium text-zinc-400">Intervention</p>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {(
+                      [
+                        ["prepaid_nudge", "Prepaid nudge"],
+                        ["confirm_address", "Confirm address"],
+                        ["ship_ok", "Ship OK"],
+                      ] as const
+                    ).map(([id, label]) => (
+                      <button
+                        key={id}
+                        type="button"
+                        onClick={() => applyIntervention(id)}
+                        className={`rounded-lg px-3 py-1.5 text-xs font-medium ${
+                          intervention === id
+                            ? "bg-violet-500 text-white"
+                            : "border border-white/15 bg-black/30 text-zinc-300"
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="mt-2 flex gap-2">
+                    {(["hinglish", "english"] as const).map((lang) => (
+                      <button
+                        key={lang}
+                        type="button"
+                        onClick={() => applyLanguage(lang)}
+                        className={`rounded-lg px-3 py-1 text-xs capitalize ${
+                          language === lang
+                            ? "bg-emerald-500/20 text-emerald-200 ring-1 ring-emerald-500/40"
+                            : "text-zinc-500"
+                        }`}
+                      >
+                        {lang}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
                 <div className="rounded-xl border border-emerald-500/20 bg-emerald-950/30 p-3 text-sm text-emerald-50">
-                  {loading ? "Updating…" : result.whatsappMessage}
+                  {regenLoading ? "Regenerating message…" : result.whatsappMessage}
                 </div>
                 <div className="flex flex-wrap gap-2">
                   {wa ? (
@@ -285,6 +434,7 @@ export function RtoDashboard() {
                       href={wa}
                       target="_blank"
                       rel="noreferrer"
+                      onClick={markMessageSent}
                       className="rounded-lg bg-[#25D366] px-4 py-2 text-sm font-semibold text-black"
                     >
                       Open WhatsApp
@@ -297,11 +447,19 @@ export function RtoDashboard() {
                     onClick={async () => {
                       await navigator.clipboard.writeText(result.whatsappMessage);
                       setCopied(true);
+                      markMessageSent();
                       window.setTimeout(() => setCopied(false), 2000);
                     }}
                     className="rounded-lg border border-white/15 px-4 py-2 text-sm"
                   >
                     {copied ? "Copied!" : "Copy message"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={markMessageSent}
+                    className="rounded-lg border border-white/10 px-3 py-2 text-xs text-zinc-400"
+                  >
+                    Mark sent
                   </button>
                 </div>
               </div>
@@ -353,6 +511,7 @@ export function RtoDashboard() {
               Total recovered · <b>₹{queueSavedInr.toLocaleString("en-IN")}</b>
             </p>
           </div>
+          <p className="mt-1 text-xs text-zinc-500">Click a row to reopen that order</p>
           <div className="mt-4 overflow-x-auto">
             <table className="w-full min-w-[480px] text-left text-sm">
               <thead className="text-zinc-500">
@@ -372,7 +531,13 @@ export function RtoDashboard() {
                   </tr>
                 ) : (
                   orders.map((o) => (
-                    <tr key={o.id} className="border-t border-white/5">
+                    <tr
+                      key={o.id}
+                      onClick={() => loadOrderFromQueue(o)}
+                      className={`cursor-pointer border-t border-white/5 transition hover:bg-white/5 ${
+                        activeOrderId === o.id ? "bg-violet-500/10" : ""
+                      }`}
+                    >
                       <td className="py-2">{o.order.buyerName}</td>
                       <td className="py-2">
                         {o.riskScore} ({o.riskLevel})
@@ -386,6 +551,8 @@ export function RtoDashboard() {
             </table>
           </div>
         </section>
+
+        <KartAiStrip />
       </div>
     </div>
   );

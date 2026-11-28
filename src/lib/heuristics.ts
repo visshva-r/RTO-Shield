@@ -2,7 +2,12 @@ import {
   buildRiskSignals,
   scoreFromSignals,
 } from "./risk-signals";
-import type { ParsedOrder, RiskLevel } from "./types";
+import type {
+  InterventionType,
+  MessageLanguage,
+  ParsedOrder,
+  RiskLevel,
+} from "./types";
 
 export const DEMO_ORDER = `Priya Sharma
 9876543210
@@ -99,6 +104,30 @@ export function scoreOrderHeuristic(order: ParsedOrder): {
     recommendation,
     signals,
   };
+}
+
+export function draftInterventionMessage(
+  order: ParsedOrder,
+  intervention: InterventionType,
+  language: MessageLanguage,
+): string {
+  const name = order.buyerName.split(" ")[0] || "there";
+  const amount = order.amountInr ? `₹${order.amountInr}` : "your order";
+  const items = order.items;
+
+  if (intervention === "prepaid_nudge") {
+    return language === "english"
+      ? `Hi ${name}! Order ready (${items}, ${amount}). Please confirm full address with landmark. Pay via UPI now for ₹50 off and priority dispatch.`
+      : `Hi ${name}! Aapka order (${items}, ${amount}) ready hai 🙏 Full address + landmark confirm karein. Abhi UPI se pay karein to ₹50 off + fast delivery.`;
+  }
+  if (intervention === "confirm_address") {
+    return language === "english"
+      ? `Hi ${name}, please confirm your delivery address and 6-digit pincode for COD order ${items} (${amount}).`
+      : `Hi ${name}, COD order ${items} (${amount}) ke liye please poora address aur pincode confirm kar dein.`;
+  }
+  return language === "english"
+    ? `Hi ${name}! ${items} (${amount}) is packed. Reply "confirm" to ship today. Thanks!`
+    : `Hi ${name}! ${items} (${amount}) pack ho gaya. "confirm" likh ke ship karwa sakte hain. Thank you!`;
 }
 
 export function draftWhatsAppMessage(

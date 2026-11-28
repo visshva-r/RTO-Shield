@@ -1,3 +1,4 @@
+import { getPincodeInsight } from "./pincode-data";
 import type { ParsedOrder, RiskSignal } from "./types";
 
 const BASE_SCORE = 28;
@@ -56,6 +57,17 @@ export function buildRiskSignals(order: ParsedOrder): RiskSignal[] {
       detail: "First-time buyer language in chat",
     },
   ];
+
+  const pin = getPincodeInsight(order.pincode);
+  if (pin) {
+    signals.push({
+      id: "pincode_rto",
+      label: "Pin RTO",
+      weight: 14,
+      triggered: pin.rtoPercent >= 28,
+      detail: `${pin.rtoPercent}% historic RTO · ${pin.area}`,
+    });
+  }
 
   return signals;
 }

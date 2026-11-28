@@ -19,6 +19,16 @@ export interface RiskSignal {
   detail: string;
 }
 
+export type InterventionType = "prepaid_nudge" | "confirm_address" | "ship_ok";
+export type MessageLanguage = "hinglish" | "english";
+
+export interface PincodeInsight {
+  pincode: string;
+  area: string;
+  rtoPercent: number;
+  note: string;
+}
+
 export interface AnalyzeResult {
   order: ParsedOrder;
   riskScore: number;
@@ -30,6 +40,7 @@ export interface AnalyzeResult {
   signals: RiskSignal[];
   initialRiskScore: number;
   rtoAtRiskInr: number;
+  pincodeInsight: PincodeInsight | null;
 }
 
 export interface StoredOrder extends AnalyzeResult {

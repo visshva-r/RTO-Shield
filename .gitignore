@@ -41,3 +41,7 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# local mentor notes (not for public repo)
+/docs/Mentor_Demo_Script.html
+/docs/Mentor_Demo_Script.pdf

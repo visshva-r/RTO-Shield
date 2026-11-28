@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { DEMO_ORDER } from "@/lib/heuristics";
+import { guidanceAfterRecovery } from "@/lib/message";
 import type { AnalyzeResult, ReplyResult, StoredOrder } from "@/lib/types";
 
 const STORAGE_KEY = "rto-shield-orders";
@@ -19,9 +20,11 @@ export function RtoDashboard() {
   const [rawText, setRawText] = useState(DEMO_ORDER);
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<AnalyzeResult | null>(null);
-  const [replyText, setReplyText] = useState(REPLY_DEMO);
+  const [replyText, setReplyText] = useState("");
   const [replyResult, setReplyResult] = useState<ReplyResult | null>(null);
   const [orders, setOrders] = useState<StoredOrder[]>([]);
+  const [activeOrderId, setActiveOrderId] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -45,6 +48,7 @@ export function RtoDashboard() {
     setLoading(true);
     setError(null);
     setReplyResult(null);
+    setReplyText("");
     try {
       const res = await fetch("/api/analyze", {
         method: "POST",
@@ -62,6 +66,7 @@ export function RtoDashboard() {
         status: "pending",
       };
       setOrders((prev) => [stored, ...prev].slice(0, 20));
+      setActiveOrderId(stored.id);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Something went wrong");
     } finally {
@@ -86,14 +91,18 @@ export function RtoDashboard() {
       if (!res.ok) throw new Error(data.error || "Reply failed");
       setReplyResult(data as ReplyResult);
 
+      const guidance = guidanceAfterRecovery(data.newStatus, data.newRiskLevel);
+
       setOrders((prev) =>
         prev.map((o) =>
-          o.order.rawText === result.order.rawText && o.riskScore === result.riskScore
+          o.id === activeOrderId
             ? {
                 ...o,
                 riskScore: data.newRiskScore,
                 riskLevel: data.newRiskLevel,
                 status: data.newStatus,
+                reasons: guidance.reasons,
+                recommendation: guidance.recommendation,
               }
             : o,
         ),
@@ -104,6 +113,8 @@ export function RtoDashboard() {
               ...r,
               riskScore: data.newRiskScore,
               riskLevel: data.newRiskLevel,
+              reasons: guidance.reasons,
+              recommendation: guidance.recommendation,
             }
           : r,
       );
@@ -201,12 +212,14 @@ export function RtoDashboard() {
                   )}
                   <button
                     type="button"
-                    onClick={() =>
-                      navigator.clipboard.writeText(result.whatsappMessage)
-                    }
+                    onClick={async () => {
+                      await navigator.clipboard.writeText(result.whatsappMessage);
+                      setCopied(true);
+                      window.setTimeout(() => setCopied(false), 2000);
+                    }}
                     className="rounded-lg border border-white/15 px-4 py-2 text-sm"
                   >
-                    Copy message
+                    {copied ? "Copied!" : "Copy message"}
                   </button>
                 </div>
               </div>
@@ -219,11 +232,21 @@ export function RtoDashboard() {
             3. Buyer reply (conversational recovery)
           </h2>
           <textarea
-            className="mt-3 h-24 w-full rounded-xl border border-white/10 bg-black/30 p-3 text-sm outline-none ring-violet-500 focus:ring-2"
+            className="mt-3 h-24 w-full rounded-xl border border-white/10 bg-black/30 p-3 text-sm outline-none ring-violet-500 focus:ring-2 disabled:opacity-50"
             value={replyText}
             onChange={(e) => setReplyText(e.target.value)}
             disabled={!result}
+            placeholder="Paste buyer reply after WhatsApp nudge…"
           />
+          {result && !replyText && (
+            <button
+              type="button"
+              className="mt-2 text-xs text-violet-300 underline"
+              onClick={() => setReplyText(REPLY_DEMO)}
+            >
+              Load demo reply (mentor)
+            </button>
+          )}
           <button
             type="button"
             onClick={classifyReply}

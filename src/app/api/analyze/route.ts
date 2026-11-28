@@ -5,6 +5,7 @@ import {
   scoreOrderHeuristic,
 } from "@/lib/heuristics";
 import { enrichRiskWithGemini, extractWithGemini } from "@/lib/gemini";
+import { sanitizeWhatsAppDraft } from "@/lib/message";
 import type { AnalyzeResult } from "@/lib/types";
 
 export async function POST(req: Request) {
@@ -67,7 +68,7 @@ export async function POST(req: Request) {
       riskLevel,
       reasons,
       recommendation,
-      whatsappMessage,
+      whatsappMessage: sanitizeWhatsAppDraft(whatsappMessage),
       usedAi,
     };
 

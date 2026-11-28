@@ -1,4 +1,8 @@
-const MODEL = "gemini-2.0-flash";
+const DEFAULT_MODEL = "gemini-3.8-flash";
+
+function getModel(): string {
+  return process.env.GEMINI_MODEL?.trim() || DEFAULT_MODEL;
+}
 
 function getApiKey(): string | undefined {
   return process.env.GEMINI_API_KEY?.trim();
@@ -9,7 +13,7 @@ async function geminiJson<T>(prompt: string): Promise<T | null> {
   if (!key) return null;
 
   const res = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent?key=${key}`,
+    `https://generativelanguage.googleapis.com/v1beta/models/${getModel()}:generateContent?key=${key}`,
     {
       method: "POST",
       headers: { "Content-Type": "application/json" },

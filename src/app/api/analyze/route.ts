@@ -6,6 +6,7 @@ import {
 } from "@/lib/heuristics";
 import { enrichRiskWithGemini, extractWithGemini } from "@/lib/gemini";
 import { sanitizeWhatsAppDraft } from "@/lib/message";
+import { estimateRtoExposure } from "@/lib/risk-signals";
 import type { AnalyzeResult } from "@/lib/types";
 
 export async function POST(req: Request) {
@@ -62,6 +63,7 @@ export async function POST(req: Request) {
     else if (riskScore >= 40) riskLevel = "medium";
     else riskLevel = "low";
 
+    const initialRiskScore = riskScore;
     const result: AnalyzeResult = {
       order,
       riskScore,
@@ -70,6 +72,9 @@ export async function POST(req: Request) {
       recommendation,
       whatsappMessage: sanitizeWhatsAppDraft(whatsappMessage),
       usedAi,
+      signals: heuristic.signals,
+      initialRiskScore,
+      rtoAtRiskInr: estimateRtoExposure(order.amountInr, riskScore),
     };
 
     return NextResponse.json(result);

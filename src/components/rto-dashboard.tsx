@@ -3,7 +3,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { DEMO_ORDER } from "@/lib/heuristics";
 import { guidanceAfterRecovery } from "@/lib/message";
+import { estimateRtoExposure } from "@/lib/risk-signals";
+import { SAMPLE_ORDERS, type SampleTier } from "@/lib/samples";
 import type { AnalyzeResult, ReplyResult, StoredOrder } from "@/lib/types";
+import { RiskSignalPanel } from "./risk-signal-panel";
 
 const STORAGE_KEY = "rto-shield-orders";
 
@@ -16,10 +19,22 @@ function riskColor(level: string) {
   return "text-emerald-300 bg-emerald-500/15 border-emerald-500/30";
 }
 
+function AnalyzeSkeleton() {
+  return (
+    <div className="mt-4 animate-pulse space-y-3">
+      <div className="h-8 w-40 rounded-full bg-white/10" />
+      <div className="h-24 rounded-xl bg-white/10" />
+      <div className="h-16 rounded-xl bg-white/10" />
+      <div className="h-20 rounded-xl bg-white/10" />
+    </div>
+  );
+}
+
 export function RtoDashboard() {
   const [rawText, setRawText] = useState(DEMO_ORDER);
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<AnalyzeResult | null>(null);
+  const [baselineExposure, setBaselineExposure] = useState(0);
   const [replyText, setReplyText] = useState("");
   const [replyResult, setReplyResult] = useState<ReplyResult | null>(null);
   const [orders, setOrders] = useState<StoredOrder[]>([]);
@@ -40,9 +55,30 @@ export function RtoDashboard() {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(orders));
   }, [orders]);
 
-  const savedInr = useMemo(() => {
-    return orders.filter((o) => o.status === "prepaid" || o.riskScore < 30).length * 150;
+  const currentExposure = useMemo(() => {
+    if (!result) return 0;
+    return estimateRtoExposure(result.order.amountInr, result.riskScore);
+  }, [result]);
+
+  const orderSavedInr = useMemo(() => {
+    if (!result || baselineExposure === 0) return 0;
+    return Math.max(0, baselineExposure - currentExposure);
+  }, [result, baselineExposure, currentExposure]);
+
+  const queueSavedInr = useMemo(() => {
+    return orders.reduce((sum, o) => {
+      const base = o.rtoAtRiskInr ?? estimateRtoExposure(o.order.amountInr, o.initialRiskScore);
+      const now = estimateRtoExposure(o.order.amountInr, o.riskScore);
+      return sum + Math.max(0, base - now);
+    }, 0);
   }, [orders]);
+
+  function loadSample(tier: SampleTier) {
+    setRawText(SAMPLE_ORDERS[tier].text);
+    setResult(null);
+    setReplyResult(null);
+    setReplyText("");
+  }
 
   async function analyze() {
     setLoading(true);
@@ -57,10 +93,12 @@ export function RtoDashboard() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Analyze failed");
-      setResult(data as AnalyzeResult);
+      const analyzed = data as AnalyzeResult;
+      setResult(analyzed);
+      setBaselineExposure(analyzed.rtoAtRiskInr);
 
       const stored: StoredOrder = {
-        ...(data as AnalyzeResult),
+        ...analyzed,
         id: crypto.randomUUID(),
         createdAt: new Date().toISOString(),
         status: "pending",
@@ -136,23 +174,45 @@ export function RtoDashboard() {
 
   return (
     <div className="min-h-screen bg-[#0b0b14] text-zinc-100">
-      <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-72 bg-gradient-to-b from-violet-900/25 to-transparent" />
+      <div className="relative mx-auto max-w-6xl px-4 py-8 sm:px-6">
         <header className="mb-8">
           <p className="text-sm uppercase tracking-[0.2em] text-violet-300">
             Think Loop · Code to Cart Buildathon
           </p>
-          <h1 className="mt-2 text-4xl font-extrabold tracking-tight text-white">
+          <h1 className="mt-2 text-4xl font-extrabold tracking-tight text-white sm:text-5xl">
             RTO<span className="text-emerald-400">Shield</span>
           </h1>
-          <p className="mt-2 max-w-2xl text-zinc-400">
-            Paste a messy WhatsApp COD order → AI scores RTO risk → send recovery
-            message before you ship.
+          <p className="mt-3 max-w-2xl text-base text-zinc-300">
+            Pre-ship COD recovery for Instagram & WhatsApp sellers — hybrid AI
+            scores risk, then drafts WhatsApp interventions before you dispatch.
           </p>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs text-zinc-300">
+              Queue saved · ₹{queueSavedInr.toLocaleString("en-IN")}
+            </span>
+            <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs text-emerald-200">
+              Gemini 3.8 + rule signals
+            </span>
+          </div>
         </header>
 
         <div className="grid gap-6 lg:grid-cols-2">
-          <section className="rounded-2xl border border-violet-500/20 bg-white/5 p-5">
+          <section className="rounded-2xl border border-violet-500/20 bg-white/5 p-5 shadow-lg shadow-black/20 backdrop-blur-sm">
             <h2 className="text-lg font-semibold text-white">1. Order from chat</h2>
+            <p className="mt-1 text-xs text-zinc-500">Load a sample or paste a messy DM</p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {(Object.keys(SAMPLE_ORDERS) as SampleTier[]).map((tier) => (
+                <button
+                  key={tier}
+                  type="button"
+                  onClick={() => loadSample(tier)}
+                  className="rounded-lg border border-white/15 bg-black/30 px-3 py-1.5 text-xs font-medium text-zinc-200 hover:border-violet-400/40"
+                >
+                  {SAMPLE_ORDERS[tier].label}
+                </button>
+              ))}
+            </div>
             <textarea
               className="mt-3 h-44 w-full resize-y rounded-xl border border-white/10 bg-black/30 p-3 text-sm text-zinc-100 outline-none ring-violet-500 focus:ring-2"
               value={rawText}
@@ -170,24 +230,46 @@ export function RtoDashboard() {
             {error && <p className="mt-2 text-sm text-rose-400">{error}</p>}
           </section>
 
-          <section className="rounded-2xl border border-violet-500/20 bg-white/5 p-5">
+          <section className="rounded-2xl border border-violet-500/20 bg-white/5 p-5 shadow-lg shadow-black/20 backdrop-blur-sm">
             <h2 className="text-lg font-semibold text-white">2. Risk & action</h2>
-            {!result ? (
+            {loading && !result ? (
+              <AnalyzeSkeleton />
+            ) : !result ? (
               <p className="mt-6 text-sm text-zinc-500">
-                Run analysis to see score, reasons, and WhatsApp draft.
+                Run analysis to see hybrid signals, ₹ exposure, and WhatsApp draft.
               </p>
             ) : (
               <div className="mt-4 space-y-4">
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="rounded-xl border border-rose-500/30 bg-rose-950/20 p-3">
+                    <p className="text-[10px] uppercase text-rose-200/80">₹ at risk</p>
+                    <p className="text-xl font-bold text-rose-200">
+                      ₹{baselineExposure.toLocaleString("en-IN")}
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-emerald-500/30 bg-emerald-950/20 p-3">
+                    <p className="text-[10px] uppercase text-emerald-200/80">₹ saved (order)</p>
+                    <p className="text-xl font-bold text-emerald-200">
+                      ₹{orderSavedInr.toLocaleString("en-IN")}
+                    </p>
+                  </div>
+                </div>
                 <div
                   className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-sm font-semibold uppercase ${riskColor(result.riskLevel)}`}
                 >
                   Risk {result.riskScore} / {result.riskLevel}
+                  {result.initialRiskScore !== result.riskScore && (
+                    <span className="text-[10px] normal-case opacity-80">
+                      from {result.initialRiskScore}
+                    </span>
+                  )}
                   {result.usedAi && (
                     <span className="rounded bg-violet-500/30 px-2 py-0.5 text-[10px] normal-case text-violet-100">
                       AI
                     </span>
                   )}
                 </div>
+                <RiskSignalPanel signals={result.signals} usedAi={result.usedAi} />
                 <ul className="list-disc space-y-1 pl-5 text-sm text-zinc-300">
                   {result.reasons.map((r) => (
                     <li key={r}>{r}</li>
@@ -195,7 +277,7 @@ export function RtoDashboard() {
                 </ul>
                 <p className="text-sm text-zinc-400">{result.recommendation}</p>
                 <div className="rounded-xl border border-emerald-500/20 bg-emerald-950/30 p-3 text-sm text-emerald-50">
-                  {result.whatsappMessage}
+                  {loading ? "Updating…" : result.whatsappMessage}
                 </div>
                 <div className="flex flex-wrap gap-2">
                   {wa ? (
@@ -250,7 +332,7 @@ export function RtoDashboard() {
           <button
             type="button"
             onClick={classifyReply}
-            disabled={!result || loading}
+            disabled={!result || loading || !replyText.trim()}
             className="mt-3 rounded-xl border border-violet-400/40 bg-violet-500/20 px-4 py-2 text-sm font-semibold disabled:opacity-50"
           >
             Classify reply & update risk
@@ -265,14 +347,14 @@ export function RtoDashboard() {
         </section>
 
         <section className="mt-6 rounded-2xl border border-white/10 bg-black/20 p-5">
-          <div className="flex items-center justify-between gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-4">
             <h2 className="text-lg font-semibold">Risk queue</h2>
             <p className="text-sm text-emerald-300">
-              Est. ₹ saved: <b>₹{savedInr.toLocaleString("en-IN")}</b>
+              Total recovered · <b>₹{queueSavedInr.toLocaleString("en-IN")}</b>
             </p>
           </div>
           <div className="mt-4 overflow-x-auto">
-            <table className="w-full text-left text-sm">
+            <table className="w-full min-w-[480px] text-left text-sm">
               <thead className="text-zinc-500">
                 <tr>
                   <th className="pb-2">Buyer</th>

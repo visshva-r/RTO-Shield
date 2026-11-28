@@ -11,6 +11,14 @@ export interface ParsedOrder {
   rawText: string;
 }
 
+export interface RiskSignal {
+  id: string;
+  label: string;
+  weight: number;
+  triggered: boolean;
+  detail: string;
+}
+
 export interface AnalyzeResult {
   order: ParsedOrder;
   riskScore: number;
@@ -19,6 +27,9 @@ export interface AnalyzeResult {
   recommendation: string;
   whatsappMessage: string;
   usedAi: boolean;
+  signals: RiskSignal[];
+  initialRiskScore: number;
+  rtoAtRiskInr: number;
 }
 
 export interface StoredOrder extends AnalyzeResult {

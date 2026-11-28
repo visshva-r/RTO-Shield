@@ -1,3 +1,7 @@
+import {
+  buildRiskSignals,
+  scoreFromSignals,
+} from "./risk-signals";
 import type { ParsedOrder, RiskLevel } from "./types";
 
 export const DEMO_ORDER = `Priya Sharma
@@ -63,36 +67,14 @@ export function scoreOrderHeuristic(order: ParsedOrder): {
   riskLevel: RiskLevel;
   reasons: string[];
   recommendation: string;
+  signals: ReturnType<typeof buildRiskSignals>;
 } {
-  let score = 28;
-  const reasons: string[] = [];
-
-  if (!order.pincode) {
-    score += 22;
-    reasons.push("No 6-digit pincode in the order");
-  }
-  if (order.address.length < 25 || !/(flat|house|no\.|#|sector|road|street)/i.test(order.address)) {
-    score += 18;
-    reasons.push("Address looks incomplete (no flat/landmark)");
-  }
-  if (order.amountInr >= 2000) {
-    score += 12;
-    reasons.push(`High COD value (₹${order.amountInr || "unknown"})`);
-  }
-  if (!order.phone) {
-    score += 15;
-    reasons.push("Phone number missing");
-  }
-  if (order.paymentMode === "cod" || order.paymentMode === "unknown") {
-    score += 8;
-    reasons.push("Cash on delivery order");
-  }
-  if (/new customer|first order|pehli bar/i.test(order.rawText)) {
-    score += 10;
-    reasons.push("First-time buyer signal in chat");
-  }
-
-  score = Math.min(100, Math.max(5, score));
+  const signals = buildRiskSignals(order);
+  const score = scoreFromSignals(signals);
+  const reasons = signals
+    .filter((s) => s.triggered)
+    .map((s) => `${s.label}: ${s.detail}`)
+    .slice(0, 3);
 
   let riskLevel: RiskLevel = "low";
   if (score >= 65) riskLevel = "high";
@@ -110,7 +92,13 @@ export function scoreOrderHeuristic(order: ParsedOrder): {
     topReasons.push("Repeat buyer pattern", "Complete address", "Moderate order value");
   }
 
-  return { riskScore: score, riskLevel, reasons: topReasons, recommendation };
+  return {
+    riskScore: score,
+    riskLevel,
+    reasons: topReasons,
+    recommendation,
+    signals,
+  };
 }
 
 export function draftWhatsAppMessage(

@@ -4,7 +4,7 @@
 
 Pre-ship COD RTO risk scoring + WhatsApp intervention copilot for Indian Instagram / WhatsApp D2C sellers.
 
-**Live demo:** _(add your Vercel URL after deploy)_
+**Live demo:** [https://rto-shield-visshva.vercel.app/](https://rto-shield-visshva.vercel.app/)
 
 ## Demo flow
 

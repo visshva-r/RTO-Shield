@@ -157,9 +157,23 @@ export function RtoDashboard() {
     setBaselineExposure(o.rtoAtRiskInr);
     setActiveOrderId(o.id);
     setIntervention(defaultIntervention(o.riskLevel));
-    setReplyText("");
-    setReplyResult(null);
-    setMessageSent(false);
+    const recovered = o.status === "prepaid" || o.status === "confirmed";
+    if (recovered) {
+      setMessageSent(true);
+      setReplyText(REPLY_DEMO);
+      setReplyResult({
+        intent: o.status === "prepaid" ? "prepaid" : "confirm",
+        summary: "Buyer confirmed via WhatsApp (restored from queue)",
+        newRiskScore: o.riskScore,
+        newRiskLevel: o.riskLevel,
+        newStatus: o.status,
+        usedAi: o.usedAi,
+      });
+    } else {
+      setReplyText("");
+      setReplyResult(null);
+      setMessageSent(false);
+    }
   }
 
   async function analyze() {
@@ -190,7 +204,6 @@ export function RtoDashboard() {
       };
       setOrders((prev) => [stored, ...prev].slice(0, 20));
       setActiveOrderId(stored.id);
-      void regenIntervention(analyzed.order, nextIntervention, language);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Something went wrong");
     } finally {

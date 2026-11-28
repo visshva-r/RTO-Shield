@@ -36,6 +36,13 @@ export async function POST(req: Request) {
       whatsappMessage = ai.whatsappMessage;
     }
 
+    const looksHinglish = /(\bkar\b|karein|aapka|ji\b|haan|dhanyavad|kr\b|dein)/i.test(
+      whatsappMessage,
+    );
+    if (language === "english" && looksHinglish) {
+      whatsappMessage = draftInterventionMessage(order, intervention, "english");
+    }
+
     return NextResponse.json({
       whatsappMessage: sanitizeWhatsAppDraft(whatsappMessage),
       usedAi,

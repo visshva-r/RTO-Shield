@@ -20,7 +20,8 @@ deliver Baner Pune near mall`,
 9123456780
 1 sneaker UK 9
 ₹1299 COD
-Flat 12 Sector 22 Chandigarh 160022`,
+Sector 22 Chandigarh near market
+160022`,
   },
   low: {
     label: "Low risk",

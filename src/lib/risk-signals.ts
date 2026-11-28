@@ -43,17 +43,21 @@ export function buildRiskSignals(order: ParsedOrder): RiskSignal[] {
       id: "payment",
       label: "COD mode",
       weight: 8,
-      triggered: order.paymentMode === "cod" || order.paymentMode === "unknown",
+      triggered:
+        order.paymentMode === "cod" ||
+        (order.paymentMode === "unknown" && /cod|cash on delivery/i.test(order.rawText)),
       detail:
         order.paymentMode === "prepaid"
-          ? "Prepaid / UPI mentioned"
+          ? "Prepaid / UPI — lowers RTO"
           : "Cash on delivery",
     },
     {
       id: "repeat",
       label: "New buyer",
       weight: 10,
-      triggered: /new customer|first order|pehli bar/i.test(order.rawText),
+      triggered:
+        /new customer|first order|pehli bar/i.test(order.rawText) &&
+        !/repeat customer|repeat buyer|returning/i.test(order.rawText),
       detail: "First-time buyer language in chat",
     },
   ];

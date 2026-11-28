@@ -29,7 +29,9 @@ export function RiskSignalPanel({
           >
             <div className="flex items-center justify-between gap-1">
               <span className="font-semibold">{s.label}</span>
-              <span className="text-[10px] opacity-80">+{s.weight}</span>
+              <span className="text-[10px] opacity-80">
+                {s.triggered ? `+${s.weight}` : "✓ clear"}
+              </span>
             </div>
             <p className="mt-1 line-clamp-2 text-[10px] opacity-90">{s.detail}</p>
           </div>

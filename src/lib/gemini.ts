@@ -94,7 +94,7 @@ export async function draftInterventionWithGemini(
   language: string,
 ) {
   return geminiJson<{ whatsappMessage: string }>(
-    `Write a WhatsApp message for Indian D2C seller. Intervention: ${intervention}. Language: ${language} (hinglish mixes Hindi+English). Under 400 chars. No bracket placeholders. Order: ${orderJson}. Return JSON: { "whatsappMessage": "..." }`,
+    `Write a WhatsApp message for Indian D2C seller. Intervention: ${intervention}. Language: ${language}. If language is english, use ONLY English (zero Hindi/Hinglish words). If hinglish, mix Hindi+English naturally. Under 400 chars. No bracket placeholders or fake payment URLs. Order: ${orderJson}. Return JSON: { "whatsappMessage": "..." }`,
   );
 }
 

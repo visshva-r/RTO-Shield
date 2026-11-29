@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { DEMO_ORDER } from "@/lib/heuristics";
 import { guidanceAfterRecovery } from "@/lib/message";
 import { estimateRtoExposure } from "@/lib/risk-signals";
@@ -58,6 +58,7 @@ export function RtoDashboard() {
   const [activeOrderId, setActiveOrderId] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const timelineRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     try {
@@ -264,6 +265,9 @@ export function RtoDashboard() {
 
   function markMessageSent() {
     setMessageSent(true);
+    requestAnimationFrame(() => {
+      timelineRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    });
   }
 
   function waLink() {
@@ -301,12 +305,14 @@ export function RtoDashboard() {
         </header>
 
         {result && (
-          <RecoveryTimeline
-            analyzed={Boolean(result)}
-            messageSent={messageSent}
-            replyRead={Boolean(replyResult)}
-            recovered={recovered}
-          />
+          <div ref={timelineRef}>
+            <RecoveryTimeline
+              analyzed={Boolean(result)}
+              messageSent={messageSent}
+              replyRead={Boolean(replyResult)}
+              recovered={recovered}
+            />
+          </div>
         )}
 
         <div className="mt-6 grid gap-6 lg:grid-cols-2">
@@ -470,9 +476,14 @@ export function RtoDashboard() {
                   <button
                     type="button"
                     onClick={markMessageSent}
-                    className="rounded-lg border border-white/10 px-3 py-2 text-xs text-zinc-400"
+                    disabled={messageSent}
+                    className={`rounded-lg border px-3 py-2 text-xs ${
+                      messageSent
+                        ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-200"
+                        : "border-white/10 text-zinc-400"
+                    }`}
                   >
-                    Mark sent
+                    {messageSent ? "Sent · step 2 done" : "Mark sent"}
                   </button>
                 </div>
               </div>

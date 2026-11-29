@@ -81,9 +81,7 @@ export function scoreOrderHeuristic(order: ParsedOrder): {
     .map((s) => `${s.label}: ${s.detail}`)
     .slice(0, 3);
 
-  let riskLevel: RiskLevel = "low";
-  if (score >= 65) riskLevel = "high";
-  else if (score >= 40) riskLevel = "medium";
+  const riskLevel = riskLevelFromScore(score);
 
   const recommendation =
     riskLevel === "high"
@@ -190,8 +188,9 @@ export function classifyReplyHeuristic(
   };
 }
 
+/** High ≥66 so demo medium preset at 65 stays in medium band (40–65). */
 export function riskLevelFromScore(score: number): RiskLevel {
-  if (score >= 65) return "high";
+  if (score >= 66) return "high";
   if (score >= 40) return "medium";
   return "low";
 }

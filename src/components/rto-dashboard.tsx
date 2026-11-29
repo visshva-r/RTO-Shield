@@ -635,7 +635,20 @@ export function RtoDashboard() {
               Total recovered · <b>₹{queueSavedInr.toLocaleString("en-IN")}</b>
             </p>
           </div>
-          <p className="mt-1 text-xs text-zinc-500">Click a row to reopen that order</p>
+          <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs text-zinc-500">Click a row to reopen that order</p>
+            <button
+              type="button"
+              className="text-xs text-zinc-500 underline hover:text-zinc-300"
+              onClick={() => {
+                localStorage.removeItem(STORAGE_KEY);
+                setOrders([]);
+                setActiveOrderId(null);
+              }}
+            >
+              Clear queue
+            </button>
+          </div>
           <div className="mt-4 overflow-x-auto">
             <table className="w-full min-w-[480px] text-left text-sm">
               <thead className="text-zinc-500">

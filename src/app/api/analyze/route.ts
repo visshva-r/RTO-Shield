@@ -3,6 +3,7 @@ import {
   draftInterventionMessage,
   draftWhatsAppMessage,
   parseOrderHeuristic,
+  riskLevelFromScore,
   scoreOrderHeuristic,
 } from "@/lib/heuristics";
 import { enrichRiskWithGemini, extractWithGemini } from "@/lib/gemini";
@@ -61,10 +62,7 @@ export async function POST(req: Request) {
       whatsappMessage = aiRisk.whatsappMessage || whatsappMessage;
     }
 
-    let riskLevel = heuristic.riskLevel;
-    if (riskScore >= 65) riskLevel = "high";
-    else if (riskScore >= 40) riskLevel = "medium";
-    else riskLevel = "low";
+    const riskLevel = riskLevelFromScore(riskScore);
 
     if (order.paymentMode === "prepaid" && riskLevel === "low" && riskScore < 35) {
       whatsappMessage = draftInterventionMessage(order, "ship_ok", "hinglish");

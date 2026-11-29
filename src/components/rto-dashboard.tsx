@@ -13,6 +13,7 @@ import type {
   StoredOrder,
 } from "@/lib/types";
 import { KartAiStrip } from "./kartai-strip";
+import { OutcomeFlash } from "./outcome-flash";
 import { RecoveryTimeline } from "./recovery-timeline";
 import { RiskSignalPanel } from "./risk-signal-panel";
 
@@ -30,6 +31,11 @@ function defaultIntervention(level: string): InterventionType {
   if (level === "high") return "prepaid_nudge";
   if (level === "medium") return "confirm_address";
   return "ship_ok";
+}
+
+function formatQueueStatus(status: StoredOrder["status"]) {
+  if (status === "nudge_sent") return "Nudge sent";
+  return status.replace("_", " ");
 }
 
 function AnalyzeSkeleton() {
@@ -58,7 +64,15 @@ export function RtoDashboard() {
   const [activeOrderId, setActiveOrderId] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [outcomeFlash, setOutcomeFlash] = useState<{
+    fromScore: number;
+    toScore: number;
+    savedInr: number;
+    status: string;
+  } | null>(null);
+  const [demoRunning, setDemoRunning] = useState(false);
   const timelineRef = useRef<HTMLDivElement>(null);
+  const riskPanelRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     try {
@@ -72,6 +86,12 @@ export function RtoDashboard() {
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(orders));
   }, [orders]);
+
+  useEffect(() => {
+    if (!outcomeFlash) return;
+    const t = window.setTimeout(() => setOutcomeFlash(null), 5000);
+    return () => window.clearTimeout(t);
+  }, [outcomeFlash]);
 
   const currentExposure = useMemo(() => {
     if (!result) return 0;
@@ -170,24 +190,32 @@ export function RtoDashboard() {
         newStatus: o.status,
         usedAi: o.usedAi,
       });
+    } else if (o.status === "nudge_sent") {
+      setMessageSent(true);
+      setReplyText("");
+      setReplyResult(null);
     } else {
       setReplyText("");
       setReplyResult(null);
       setMessageSent(false);
     }
+    setOutcomeFlash(null);
   }
 
-  async function analyze() {
+  async function analyze(textOverride?: string) {
+    const text = textOverride ?? rawText;
+    if (textOverride) setRawText(textOverride);
     setLoading(true);
     setError(null);
     setReplyResult(null);
     setReplyText("");
     setMessageSent(false);
+    setOutcomeFlash(null);
     try {
       const res = await fetch("/api/analyze", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ rawText }),
+        body: JSON.stringify({ rawText: text }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Analyze failed");
@@ -212,10 +240,25 @@ export function RtoDashboard() {
     }
   }
 
+  async function runJudgeDemo() {
+    setDemoRunning(true);
+    setError(null);
+    try {
+      await analyze(SAMPLE_ORDERS.high.text);
+      requestAnimationFrame(() => {
+        riskPanelRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+    } finally {
+      setDemoRunning(false);
+    }
+  }
+
   async function classifyReply() {
     if (!result) return;
     setLoading(true);
     setError(null);
+    const scoreBefore = result.riskScore;
+    const exposureBefore = baselineExposure;
     try {
       const res = await fetch("/api/reply", {
         method: "POST",
@@ -256,6 +299,18 @@ export function RtoDashboard() {
             }
           : r,
       );
+
+      const savedInr = Math.max(
+        0,
+        exposureBefore -
+          estimateRtoExposure(result.order.amountInr, data.newRiskScore as number),
+      );
+      setOutcomeFlash({
+        fromScore: scoreBefore,
+        toScore: data.newRiskScore,
+        savedInr,
+        status: data.newStatus,
+      });
     } catch (e) {
       setError(e instanceof Error ? e.message : "Something went wrong");
     } finally {
@@ -265,6 +320,15 @@ export function RtoDashboard() {
 
   function markMessageSent() {
     setMessageSent(true);
+    if (activeOrderId) {
+      setOrders((prev) =>
+        prev.map((o) =>
+          o.id === activeOrderId && (o.status === "pending" || o.status === "hold")
+            ? { ...o, status: "nudge_sent" as const }
+            : o,
+        ),
+      );
+    }
     requestAnimationFrame(() => {
       timelineRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
     });
@@ -294,7 +358,22 @@ export function RtoDashboard() {
             Pre-ship COD recovery for Instagram & WhatsApp sellers — hybrid AI
             scores risk, then drafts WhatsApp interventions before you dispatch.
           </p>
-          <div className="mt-4 flex flex-wrap gap-2">
+          <p className="mt-2 text-sm text-amber-200/90">
+            COD RTO erases <strong className="text-amber-100">25–40% margin</strong> on chat orders
+            — score <em className="text-zinc-300 not-italic">before</em> you ship.
+          </p>
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => void runJudgeDemo()}
+              disabled={loading || demoRunning}
+              className="rounded-xl bg-violet-500 px-4 py-2 text-sm font-semibold text-white shadow-lg shadow-violet-900/40 transition hover:bg-violet-400 disabled:opacity-50"
+            >
+              {demoRunning || (loading && !result) ? "Running demo…" : "▶ Run judge demo"}
+            </button>
+            <span className="text-[10px] text-zinc-500">High-risk sample → analyze → scroll to results</span>
+          </div>
+          <div className="mt-3 flex flex-wrap gap-2">
             <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs text-zinc-300">
               Queue saved · ₹{queueSavedInr.toLocaleString("en-IN")}
             </span>
@@ -339,7 +418,7 @@ export function RtoDashboard() {
             />
             <button
               type="button"
-              onClick={analyze}
+              onClick={() => void analyze()}
               disabled={loading}
               className="mt-3 w-full rounded-xl bg-emerald-500 px-4 py-3 font-semibold text-black transition hover:bg-emerald-400 disabled:opacity-60"
             >
@@ -348,7 +427,10 @@ export function RtoDashboard() {
             {error && <p className="mt-2 text-sm text-rose-400">{error}</p>}
           </section>
 
-          <section className="rounded-2xl border border-violet-500/20 bg-white/5 p-5 shadow-lg shadow-black/20 backdrop-blur-sm">
+          <section
+            ref={riskPanelRef}
+            className="rounded-2xl border border-violet-500/20 bg-white/5 p-5 shadow-lg shadow-black/20 backdrop-blur-sm"
+          >
             <h2 className="text-lg font-semibold text-white">2. Risk & action</h2>
             {loading && !result ? (
               <AnalyzeSkeleton />
@@ -520,11 +602,18 @@ export function RtoDashboard() {
             Classify reply & update risk
           </button>
           {replyResult && (
-            <p className="mt-3 text-sm text-emerald-300">
-              {replyResult.summary} → new risk {replyResult.newRiskScore} (
-              {replyResult.newRiskLevel}) · status: {replyResult.newStatus}
-              {replyResult.usedAi ? " · AI" : " · rules"}
-            </p>
+            <div className="mt-4 rounded-xl border border-emerald-500/40 bg-emerald-950/40 p-4">
+              <p className="text-xs font-semibold uppercase tracking-wide text-emerald-300">
+                Reply classified
+              </p>
+              <p className="mt-1 text-sm font-medium text-white">{replyResult.summary}</p>
+              <p className="mt-2 text-sm text-emerald-200">
+                New risk <strong>{replyResult.newRiskScore}</strong> ({replyResult.newRiskLevel}) ·{" "}
+                status: <span className="capitalize">{formatQueueStatus(replyResult.newStatus)}</span>
+                {replyResult.usedAi ? " · AI" : " · rules"}
+              </p>
+              <p className="mt-2 text-xs text-emerald-300/90">{result?.recommendation}</p>
+            </div>
           )}
         </section>
 
@@ -566,7 +655,7 @@ export function RtoDashboard() {
                       <td className="py-2">
                         {o.riskScore} ({o.riskLevel})
                       </td>
-                      <td className="py-2 capitalize">{o.status}</td>
+                      <td className="py-2">{formatQueueStatus(o.status)}</td>
                       <td className="py-2">₹{o.order.amountInr || "—"}</td>
                     </tr>
                   ))
@@ -577,6 +666,16 @@ export function RtoDashboard() {
         </section>
 
         <KartAiStrip />
+
+        {outcomeFlash && (
+          <OutcomeFlash
+            fromScore={outcomeFlash.fromScore}
+            toScore={outcomeFlash.toScore}
+            savedInr={outcomeFlash.savedInr}
+            status={outcomeFlash.status}
+            onDismiss={() => setOutcomeFlash(null)}
+          />
+        )}
       </div>
     </div>
   );

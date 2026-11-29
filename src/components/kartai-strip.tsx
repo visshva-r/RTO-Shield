@@ -16,7 +16,10 @@ export function KartAiStrip() {
             No courier API required for MVP.
           </p>
         </div>
-        <div className="flex min-w-[220px] items-center gap-3 rounded-xl border border-emerald-500/30 bg-black/30 p-3">
+        <div
+          className="flex min-w-[220px] items-center gap-3 rounded-xl border border-emerald-500/30 bg-black/30 p-3"
+          title="Demo integration — post-hackathon sync API"
+        >
           <span className="relative flex h-3 w-3">
             <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60" />
             <span className="relative inline-flex h-3 w-3 rounded-full bg-emerald-400" />

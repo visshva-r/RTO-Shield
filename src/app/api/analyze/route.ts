@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import {
+  draftInterventionMessage,
   draftWhatsAppMessage,
   parseOrderHeuristic,
   scoreOrderHeuristic,
@@ -53,7 +54,8 @@ export async function POST(req: Request) {
     );
     if (aiRisk) {
       usedAi = true;
-      riskScore = Math.min(100, Math.max(0, Math.round(aiRisk.riskScore)));
+      const aiScore = Math.min(100, Math.max(0, Math.round(aiRisk.riskScore)));
+      riskScore = Math.max(heuristic.riskScore, aiScore);
       reasons = aiRisk.reasons?.slice(0, 3) ?? reasons;
       recommendation = aiRisk.recommendation || recommendation;
       whatsappMessage = aiRisk.whatsappMessage || whatsappMessage;
@@ -63,6 +65,10 @@ export async function POST(req: Request) {
     if (riskScore >= 65) riskLevel = "high";
     else if (riskScore >= 40) riskLevel = "medium";
     else riskLevel = "low";
+
+    if (order.paymentMode === "prepaid" && riskLevel === "low" && riskScore < 35) {
+      whatsappMessage = draftInterventionMessage(order, "ship_ok", "hinglish");
+    }
 
     const initialRiskScore = riskScore;
     const result: AnalyzeResult = {

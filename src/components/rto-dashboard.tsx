@@ -72,7 +72,6 @@ export function RtoDashboard() {
   } | null>(null);
   const [demoRunning, setDemoRunning] = useState(false);
   const timelineRef = useRef<HTMLDivElement>(null);
-  const riskPanelRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     try {
@@ -184,7 +183,9 @@ export function RtoDashboard() {
       setReplyText(REPLY_DEMO);
       setReplyResult({
         intent: o.status === "prepaid" ? "prepaid" : "confirm",
-        summary: "Buyer confirmed via WhatsApp (restored from queue)",
+        summary:
+          o.replySummary ??
+          "Buyer confirmed via WhatsApp (restored from queue)",
         newRiskScore: o.riskScore,
         newRiskLevel: o.riskLevel,
         newStatus: o.status,
@@ -225,14 +226,20 @@ export function RtoDashboard() {
       setResult(analyzed);
       setBaselineExposure(analyzed.rtoAtRiskInr);
 
-      const stored: StoredOrder = {
-        ...analyzed,
-        id: crypto.randomUUID(),
-        createdAt: new Date().toISOString(),
-        status: "pending",
-      };
-      setOrders((prev) => [stored, ...prev].slice(0, 20));
-      setActiveOrderId(stored.id);
+      setOrders((prev) => {
+        const existing = prev.find((o) => o.order.rawText.trim() === text.trim());
+        const id = existing?.id ?? crypto.randomUUID();
+        const stored: StoredOrder = {
+          ...analyzed,
+          id,
+          createdAt: existing?.createdAt ?? new Date().toISOString(),
+          status: "pending",
+          replySummary: undefined,
+        };
+        setActiveOrderId(id);
+        const without = existing ? prev.filter((o) => o.id !== existing.id) : prev;
+        return [stored, ...without].slice(0, 20);
+      });
     } catch (e) {
       setError(e instanceof Error ? e.message : "Something went wrong");
     } finally {
@@ -245,9 +252,9 @@ export function RtoDashboard() {
     setError(null);
     try {
       await analyze(SAMPLE_ORDERS.high.text);
-      requestAnimationFrame(() => {
-        riskPanelRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-      });
+      window.setTimeout(() => {
+        timelineRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }, 120);
     } finally {
       setDemoRunning(false);
     }
@@ -284,6 +291,7 @@ export function RtoDashboard() {
                 status: data.newStatus,
                 reasons: guidance.reasons,
                 recommendation: guidance.recommendation,
+                replySummary: data.summary,
               }
             : o,
         ),
@@ -311,6 +319,9 @@ export function RtoDashboard() {
         savedInr,
         status: data.newStatus,
       });
+      window.setTimeout(() => {
+        timelineRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }, 100);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Something went wrong");
     } finally {
@@ -384,7 +395,10 @@ export function RtoDashboard() {
         </header>
 
         {result && (
-          <div ref={timelineRef}>
+          <div
+            ref={timelineRef}
+            className="sticky top-2 z-30 rounded-xl shadow-lg shadow-black/30"
+          >
             <RecoveryTimeline
               analyzed={Boolean(result)}
               messageSent={messageSent}
@@ -427,10 +441,7 @@ export function RtoDashboard() {
             {error && <p className="mt-2 text-sm text-rose-400">{error}</p>}
           </section>
 
-          <section
-            ref={riskPanelRef}
-            className="rounded-2xl border border-violet-500/20 bg-white/5 p-5 shadow-lg shadow-black/20 backdrop-blur-sm"
-          >
+          <section className="rounded-2xl border border-violet-500/20 bg-white/5 p-5 shadow-lg shadow-black/20 backdrop-blur-sm">
             <h2 className="text-lg font-semibold text-white">2. Risk & action</h2>
             {loading && !result ? (
               <AnalyzeSkeleton />
@@ -559,10 +570,10 @@ export function RtoDashboard() {
                     type="button"
                     onClick={markMessageSent}
                     disabled={messageSent}
-                    className={`rounded-lg border px-3 py-2 text-xs ${
+                    className={`rounded-lg border px-3 py-2 text-xs font-medium ${
                       messageSent
                         ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-200"
-                        : "border-white/10 text-zinc-400"
+                        : "border-white/25 bg-white/10 text-zinc-100"
                     }`}
                   >
                     {messageSent ? "Sent · step 2 done" : "Mark sent"}

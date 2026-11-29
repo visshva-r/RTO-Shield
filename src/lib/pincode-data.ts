@@ -7,7 +7,7 @@ export const PINCODE_RTO_DB: Record<
   "400001": { area: "Mumbai CSMT", rtoPercent: 22 },
   "110092": { area: "Delhi East", rtoPercent: 35 },
   "560038": { area: "Bengaluru Indiranagar", rtoPercent: 18 },
-  "160022": { area: "Chandigarh", rtoPercent: 24 },
+  "160022": { area: "Chandigarh", rtoPercent: 29 },
   "500084": { area: "Hyderabad Gachibowli", rtoPercent: 27 },
   "700019": { area: "Kolkata", rtoPercent: 29 },
   "395007": { area: "Surat", rtoPercent: 26 },

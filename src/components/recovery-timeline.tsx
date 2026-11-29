@@ -19,7 +19,7 @@ export function RecoveryTimeline({
   const flags = [analyzed, messageSent, replyRead, recovered];
 
   return (
-    <div className="rounded-xl border border-white/10 bg-black/25 p-3">
+    <div className="rounded-xl border border-white/10 bg-[#0b0b14]/95 p-3 backdrop-blur-md">
       <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-zinc-400">
         Recovery timeline
       </p>

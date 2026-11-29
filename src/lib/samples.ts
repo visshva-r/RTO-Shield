@@ -19,9 +19,10 @@ deliver Baner Pune near mall`,
     text: `Rahul Verma
 9123456780
 1 sneaker UK 9
-₹1299 COD
-Sector 22 Chandigarh near market
-160022`,
+₹1899 COD
+deliver sector 22 chandigarh near market
+160022
+pehli bar order`,
   },
   low: {
     label: "Low risk",

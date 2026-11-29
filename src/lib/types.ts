@@ -47,6 +47,7 @@ export interface StoredOrder extends AnalyzeResult {
   id: string;
   createdAt: string;
   status: "pending" | "nudge_sent" | "confirmed" | "prepaid" | "cancelled" | "hold";
+  replySummary?: string;
 }
 
 export interface ReplyResult {

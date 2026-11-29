@@ -28,7 +28,7 @@ Confirm labels, contrast, and layout are **readable without squinting** at both 
 |------|----------------------|
 | Hero | Title RTO Shield, margin stat line, **▶ Run judge demo**, queue saved badge, Gemini badge |
 | §1 Order | High / Medium / Low chips, textarea, **Analyze COD risk** |
-| Timeline | Four steps: Analyzed, Message sent, Reply read, Recovered — numbers + labels |
+| Timeline | Four steps — **sticky top** after analyze; must stay visible after Run judge demo scroll |
 | §2 Risk | ₹ at risk, ₹ saved (order), risk badge + **AI** when applicable, pincode banner (medium), signal panel, intervention chips, Hinglish/English, WhatsApp message box, Copy / Open WhatsApp / Mark sent |
 | §3 Reply | Textarea, Load demo reply, Classify button, green **Reply classified** panel |
 | Outcome | Bottom **Recovery outcome** flash after classify (risk drop, ₹ saved) |

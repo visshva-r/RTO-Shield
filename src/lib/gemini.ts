@@ -72,7 +72,7 @@ export async function enrichRiskWithGemini(
     reasons: string[];
     recommendation: string;
     whatsappMessage: string;
-  }>(`You are RTO Shield for Indian D2C COD sellers. Given order JSON, heuristic score ${heuristicScore}, and reasons ${JSON.stringify(reasons)}, return JSON: riskScore (0-100 integer), reasons (array of 3 short strings), recommendation (one sentence), whatsappMessage (Hinglish-friendly, under 420 chars, include UPI nudge if score>=65). Do NOT use bracket placeholders like [Link] or [UPI_LINK]; write natural text only.
+  }>(`You are RTO Shield for Indian D2C COD sellers. Given order JSON, heuristic score ${heuristicScore}, and reasons ${JSON.stringify(reasons)}, return JSON: riskScore (0-100 integer; do not go more than 12 points below heuristic unless prepaid with complete address), reasons (array of 3 short strings), recommendation (one sentence), whatsappMessage (Hinglish mix Hindi+English required, under 420 chars, include UPI nudge if score>=65). Do NOT use bracket placeholders like [Link] or [UPI_LINK]; write natural text only.
 
 Order:
 ${orderJson}`);

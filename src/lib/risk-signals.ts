@@ -58,7 +58,9 @@ export function buildRiskSignals(order: ParsedOrder): RiskSignal[] {
       triggered:
         /new customer|first order|pehli bar/i.test(order.rawText) &&
         !/repeat customer|repeat buyer|returning/i.test(order.rawText),
-      detail: "First-time buyer language in chat",
+      detail: /repeat customer|repeat buyer|returning/i.test(order.rawText)
+        ? "Repeat buyer cue in chat"
+        : "First-time buyer language in chat",
     },
   ];
 

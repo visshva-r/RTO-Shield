@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { DEMO_ORDER } from "@/lib/heuristics";
 import { guidanceAfterRecovery } from "@/lib/message";
 import { estimateRtoExposure } from "@/lib/risk-signals";
@@ -88,7 +89,7 @@ export function RtoDashboard() {
 
   useEffect(() => {
     if (!outcomeFlash) return;
-    const t = window.setTimeout(() => setOutcomeFlash(null), 5000);
+    const t = window.setTimeout(() => setOutcomeFlash(null), 8000);
     return () => window.clearTimeout(t);
   }, [outcomeFlash]);
 
@@ -626,6 +627,21 @@ export function RtoDashboard() {
               <p className="mt-2 text-xs text-emerald-300/90">{result?.recommendation}</p>
             </div>
           )}
+          {replyResult && result && (
+            <div
+              id="recovery-outcome-inline"
+              className="mt-3 rounded-xl border border-emerald-400/40 bg-emerald-900/30 p-3"
+            >
+              <p className="text-xs font-semibold uppercase tracking-wide text-emerald-300">
+                Recovery outcome
+              </p>
+              <p className="mt-1 text-sm font-semibold text-white">
+                Risk {result.initialRiskScore} → {replyResult.newRiskScore} ·{" "}
+                {formatQueueStatus(replyResult.newStatus)} · ₹
+                {orderSavedInr.toLocaleString("en-IN")} saved on this order
+              </p>
+            </div>
+          )}
         </section>
 
         <section className="mt-6 rounded-2xl border border-white/10 bg-black/20 p-5">
@@ -691,15 +707,18 @@ export function RtoDashboard() {
 
         <KartAiStrip />
 
-        {outcomeFlash && (
-          <OutcomeFlash
-            fromScore={outcomeFlash.fromScore}
-            toScore={outcomeFlash.toScore}
-            savedInr={outcomeFlash.savedInr}
-            status={outcomeFlash.status}
-            onDismiss={() => setOutcomeFlash(null)}
-          />
-        )}
+        {outcomeFlash &&
+          typeof document !== "undefined" &&
+          createPortal(
+            <OutcomeFlash
+              fromScore={outcomeFlash.fromScore}
+              toScore={outcomeFlash.toScore}
+              savedInr={outcomeFlash.savedInr}
+              status={outcomeFlash.status}
+              onDismiss={() => setOutcomeFlash(null)}
+            />,
+            document.body,
+          )}
       </div>
     </div>
   );

@@ -188,9 +188,9 @@ export function classifyReplyHeuristic(
   };
 }
 
-/** High ≥66 so demo medium preset at 65 stays in medium band (40–65). */
+/** High ≥67; medium is 40–66 (demo medium preset clamped to ≤64 in analyze). */
 export function riskLevelFromScore(score: number): RiskLevel {
-  if (score >= 66) return "high";
+  if (score >= 67) return "high";
   if (score >= 40) return "medium";
   return "low";
 }

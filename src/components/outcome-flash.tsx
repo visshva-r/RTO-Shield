@@ -15,8 +15,10 @@ export function OutcomeFlash({
 }) {
   return (
     <div
+      id="recovery-outcome-flash"
       role="status"
-      className="fixed inset-x-4 bottom-4 z-50 mx-auto max-w-lg rounded-2xl border border-emerald-400/50 bg-gradient-to-r from-emerald-950 to-emerald-900 p-4 shadow-2xl shadow-emerald-950/80 sm:inset-x-auto sm:right-6"
+      aria-live="polite"
+      className="fixed inset-x-4 bottom-4 z-[9999] mx-auto max-w-lg rounded-2xl border border-emerald-400/50 bg-gradient-to-r from-emerald-950 to-emerald-900 p-4 shadow-2xl shadow-emerald-950/80 sm:inset-x-auto sm:right-6"
     >
       <div className="flex items-start justify-between gap-3">
         <div>
